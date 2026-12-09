@@ -1,0 +1,13 @@
+{
+  "domain": "mysal",
+  "name": "MySAL - Società Acqua Lodigiana",
+  "codeowners": ["@StefanoCasali"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/StefanoCasali/MySAL_HA",
+  "issue_tracker": "https://github.com/StefanoCasali/MySAL_HA/issues",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}

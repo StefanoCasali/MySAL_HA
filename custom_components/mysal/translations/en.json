@@ -1,0 +1,70 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "MySAL login",
+        "description": "Use the same credentials as the utenti.sal.lo.it portal.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "MySAL login expired",
+        "description": "The portal rejected the stored credentials: enter them again.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid username or password.",
+      "cannot_connect": "Unable to read data from the MySAL portal."
+    },
+    "abort": {
+      "already_configured": "This contract is already configured.",
+      "reauth_successful": "Credentials updated.",
+      "wrong_account": "These credentials belong to a different contract."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "lettura_contatore": {
+        "name": "Meter reading"
+      },
+      "data_ultima_lettura": {
+        "name": "Last reading date"
+      },
+      "consumo_ultimo_periodo_reale": {
+        "name": "Last actual period consumption"
+      },
+      "consumo_periodo_corrente": {
+        "name": "Current period consumption"
+      },
+      "costo_medio_acqua": {
+        "name": "Average water cost"
+      },
+      "importo_ultima_bolletta": {
+        "name": "Last bill amount"
+      },
+      "stato_bollette": {
+        "name": "Bill status",
+        "state": {
+          "pagate": "Paid",
+          "da_pagare": "To pay",
+          "scaduta": "Overdue"
+        }
+      },
+      "importo_da_pagare": {
+        "name": "Amount due"
+      },
+      "scadenza_pagamento": {
+        "name": "Payment due date"
+      },
+      "saldo_contabile": {
+        "name": "Account balance"
+      }
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Accesso a MySAL",
+        "description": "Usa le stesse credenziali del portale utenti.sal.lo.it.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Accesso a MySAL non più valido",
+        "description": "Il portale ha rifiutato le credenziali salvate: inseriscile di nuovo.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Username o password non validi.",
+      "cannot_connect": "Impossibile leggere i dati dal portale MySAL."
+    },
+    "abort": {
+      "already_configured": "Questo contratto è già configurato.",
+      "reauth_successful": "Credenziali aggiornate.",
+      "wrong_account": "Le credenziali appartengono a un altro contratto."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "lettura_contatore": {
+        "name": "Lettura contatore"
+      },
+      "data_ultima_lettura": {
+        "name": "Data ultima lettura"
+      },
+      "consumo_ultimo_periodo_reale": {
+        "name": "Consumo ultimo periodo reale"
+      },
+      "consumo_periodo_corrente": {
+        "name": "Consumo periodo corrente"
+      },
+      "costo_medio_acqua": {
+        "name": "Costo medio acqua"
+      },
+      "importo_ultima_bolletta": {
+        "name": "Importo ultima bolletta"
+      },
+      "stato_bollette": {
+        "name": "Stato bollette",
+        "state": {
+          "pagate": "Pagate",
+          "da_pagare": "Da pagare",
+          "scaduta": "Scaduta"
+        }
+      },
+      "importo_da_pagare": {
+        "name": "Importo da pagare"
+      },
+      "scadenza_pagamento": {
+        "name": "Scadenza pagamento"
+      },
+      "saldo_contabile": {
+        "name": "Saldo contabile"
+      }
+    }
+  }
+}
