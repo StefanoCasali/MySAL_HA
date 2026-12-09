@@ -66,5 +66,16 @@
         "name": "Account balance"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MySAL options",
+        "description": "SAL's estimated consumption is added to the Energy dashboard statistics and replaced by the actual one when a meter reading arrives. When off, only actual consumption is imported.",
+        "data": {
+          "include_estimated": "Include estimated consumption"
+        }
+      }
+    }
   }
 }

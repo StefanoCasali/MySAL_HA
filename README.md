@@ -27,11 +27,24 @@ Un dispositivo per contratto, con questi sensori:
 
 e due **statistiche esterne**:
 
-- `mysal:consumo_acqua_<contratto>`: i consumi *reali* periodo per periodo (m³);
+- `mysal:consumo_acqua_<contratto>`: i consumi periodo per periodo (m³);
 - `mysal:costo_acqua_<contratto>`: il costo degli stessi periodi (€).
 
-Al primo avvio vengono importati gli ultimi 36 mesi; poi si aggiungono i
-periodi reali nuovi man mano che compaiono.
+Al primo avvio vengono importati gli ultimi 36 mesi. A ogni aggiornamento
+si riscrivono gli ultimi 24, così i valori che il portale corregge vengono
+corretti anche nelle statistiche.
+
+### Consumi stimati
+
+SAL legge il contatore ogni qualche mese e nel frattempo stima i consumi.
+Di serie nelle statistiche entrano solo i consumi *reali*, e i mesi dopo
+l'ultima lettura restano a zero. Con l'opzione **Includi i consumi stimati**
+(*Impostazioni → Dispositivi e servizi → MySAL → Configura*) entrano anche le
+stime, che vengono sostituite dai consumi reali quando arriva la lettura:
+il grafico di quei mesi cambia, anche di parecchio se la stima era lontana dal
+consumo vero. I costi stimati usano il costo medio e si riallineano alla
+bolletta quando arriva. Spegnendo l'opzione le stime già scritte tornano a
+zero.
 
 ### Dashboard Energia
 
@@ -87,10 +100,9 @@ fognatura, depurazione e IVA comprese.
 
 ### Limiti
 
-- SAL legge il contatore ogni qualche mese: i periodi tra una lettura e
-  l'altra sono stimati e vengono rifatti quando arriva la lettura. Per questo
-  nella statistica entrano solo i periodi *Reale*, e i dati della dashboard
-  arrivano in ritardo rispetto al consumo.
+- SAL legge il contatore ogni qualche mese: senza l'opzione dei consumi
+  stimati i dati della dashboard arrivano in ritardo rispetto al consumo,
+  con l'opzione arrivano subito ma cambiano alla lettura successiva.
 - Ogni periodo finisce nella statistica come un solo valore alla mezzanotte
   del suo primo giorno: la vista per mese è corretta, quella per giorno mostra
   un picco a inizio periodo.
@@ -135,3 +147,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest tests
 .venv\Scripts\python tools\prova_portale.py      # prova dal vivo, chiede le credenziali
 ```
+
+## Licenza
+
+MIT, vedi [LICENSE](LICENSE).

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.models import StatisticData, StatisticMetaData
 from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     get_last_statistics,
+    statistics_during_period,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CURRENCY_EURO, UnitOfVolume
@@ -30,7 +31,9 @@ from .api import (
     billed_periods,
 )
 from .const import (
+    CONF_INCLUDE_ESTIMATED,
     COST_MONTHS,
+    DEFAULT_INCLUDE_ESTIMATED,
     DOMAIN,
     FIRST_IMPORT_MONTHS,
     REGULAR_MONTHS,
@@ -38,8 +41,13 @@ from .const import (
     cost_statistic_id,
     statistic_id,
 )
+from .statrows import build_rows
 
 _LOGGER = logging.getLogger(__name__)
+
+# Quanto indietro cercare l'ultima riga prima della finestra: i periodi del
+# portale durano al più un mese, quindi un anno è abbondante.
+LOOKBACK = timedelta(days=366)
 
 
 @dataclass(frozen=True)
@@ -67,9 +75,10 @@ class MySalCoordinator(DataUpdateCoordinator[MySalData]):
 
     async def _async_update_data(self) -> MySalData:
         contract = self.config_entry.unique_id or ""
-        last_volume = await self._last_statistic(statistic_id(contract))
-        last_cost = await self._last_statistic(cost_statistic_id(contract))
-        months = REGULAR_MONTHS if last_volume and last_cost else FIRST_IMPORT_MONTHS
+        has_stats = await self._has_statistic(statistic_id(contract)) and await self._has_statistic(
+            cost_statistic_id(contract)
+        )
+        months = REGULAR_MONTHS if has_stats else FIRST_IMPORT_MONTHS
         try:
             history = await self.client.fetch_history(months)
         except MySalAuthError as err:
@@ -80,80 +89,85 @@ class MySalCoordinator(DataUpdateCoordinator[MySalData]):
         if history.contract != contract:
             # Non dovrebbe succedere: il contratto è fissato in configurazione.
             _LOGGER.warning("Il portale mostra il contratto %s invece di %s", history.contract, contract)
-            last_volume = await self._last_statistic(statistic_id(history.contract))
-            last_cost = await self._last_statistic(cost_statistic_id(history.contract))
 
         cost = average_cost(history, COST_MONTHS)
-        self._import_statistics(history, cost, last_volume, last_cost)
+        include_estimated = self.config_entry.options.get(CONF_INCLUDE_ESTIMATED, DEFAULT_INCLUDE_ESTIMATED)
+        await self._import_statistics(history, cost, include_estimated)
         return MySalData(history=history, cost=cost)
 
-    async def _last_statistic(self, sid: str) -> tuple[float, float] | None:
-        """(inizio come timestamp, somma) dell'ultima riga già importata."""
+    async def _has_statistic(self, sid: str) -> bool:
         result = await get_instance(self.hass).async_add_executor_job(
             get_last_statistics, self.hass, 1, sid, True, {"sum"}
         )
-        rows = result.get(sid)
-        if not rows:
-            return None
-        start = rows[0]["start"]
-        if isinstance(start, datetime):
-            start = start.timestamp()
-        return float(start), float(rows[0].get("sum") or 0.0)
+        return bool(result.get(sid))
 
-    def _import_statistics(
-        self,
-        history: History,
-        cost: BilledPeriod | None,
-        last_volume: tuple[float, float] | None,
-        last_cost: tuple[float, float] | None,
-    ) -> None:
-        """Aggiunge alle statistiche esterne i periodi reali non ancora importati.
+    async def _import_statistics(self, history: History, cost: BilledPeriod | None, include_estimated: bool) -> None:
+        """Riscrive le statistiche esterne per i periodi letti dal portale.
 
-        Si importano solo i consumi "Reale": quelli stimati vengono poi
-        ricalcolati dal portale e cambierebbero valore e date. Ogni periodo
-        diventa una riga alla mezzanotte del suo primo giorno.
+        Si riscrive tutta la finestra letta (24 o 36 mesi), così un consumo
+        stimato viene sostituito da quello reale quando il portale lo
+        aggiorna, e i periodi reali non cambiano. Con `include_estimated`
+        spento entrano solo i periodi "Reale"; le righe stimate scritte prima
+        restano a zero. Ogni periodo è una riga alla mezzanotte del suo primo
+        giorno.
 
         Il costo di un periodo usa il prezzo della bolletta che lo fattura,
-        così la somma torna con le bollette; i periodi non ancora fatturati
-        (o più vecchi della prima bolletta abbinabile) usano il costo medio
-        dell'ultimo anno.
+        così la somma torna con le bollette; gli altri periodi (non ancora
+        fatturati o più vecchi della prima bolletta abbinabile) usano il
+        costo medio dell'ultimo anno.
         """
-        periods = billed_periods(history)
-        volume_start, volume_sum = last_volume or (float("-inf"), 0.0)
-        cost_start, cost_sum = last_cost or (float("-inf"), 0.0)
-        volume_rows: list[StatisticData] = []
-        cost_rows: list[StatisticData] = []
-        cost_stopped = False
-
-        for item in history.consumptions:
-            if not item.is_real:
-                continue
-            start = _period_start(item)
-            ts = start.timestamp()
-            if ts > volume_start:
-                volume_sum += item.volume
-                volume_rows.append(StatisticData(start=start, sum=volume_sum, state=item.volume))
-            if ts > cost_start and not cost_stopped:
-                price = _price_for(item, periods, cost)
-                if price is None:
-                    # Senza un prezzo ci si ferma qui, per non lasciare buchi nella somma.
-                    cost_stopped = True
-                    continue
-                amount = round(item.volume * price, 2)
-                cost_sum = round(cost_sum + amount, 2)
-                cost_rows.append(StatisticData(start=start, sum=cost_sum, state=amount))
-
+        items = [c for c in history.consumptions if include_estimated or c.is_real]
+        if not items:
+            return
         contract = history.contract
-        if volume_rows:
-            _LOGGER.debug("Importo %d periodi di consumo", len(volume_rows))
-            meta = _metadata(
-                statistic_id(contract), f"Consumo acqua SAL {contract}", UnitOfVolume.CUBIC_METERS, "volume"
-            )
-            async_add_external_statistics(self.hass, meta, volume_rows)
-        if cost_rows:
-            _LOGGER.debug("Importo %d periodi di costo", len(cost_rows))
-            meta = _metadata(cost_statistic_id(contract), f"Costo acqua SAL {contract}", CURRENCY_EURO, None)
-            async_add_external_statistics(self.hass, meta, cost_rows)
+        volumes = [(_period_start(c), c.volume) for c in items]
+        await self._write(
+            statistic_id(contract),
+            _metadata(statistic_id(contract), f"Consumo acqua SAL {contract}", UnitOfVolume.CUBIC_METERS, "volume"),
+            volumes,
+            digits=3,
+        )
+
+        periods = billed_periods(history)
+        prices = [_price_for(c, periods, cost) for c in items]
+        if any(p is None for p in prices):
+            _LOGGER.debug("Costo non calcolabile: nessuna bolletta abbinabile ai consumi")
+            return
+        amounts = [(_period_start(c), c.volume * p) for c, p in zip(items, prices)]
+        await self._write(
+            cost_statistic_id(contract),
+            _metadata(cost_statistic_id(contract), f"Costo acqua SAL {contract}", CURRENCY_EURO, None),
+            amounts,
+            digits=2,
+        )
+
+    async def _write(
+        self, sid: str, meta: StatisticMetaData, periods: list[tuple[datetime, float]], digits: int
+    ) -> None:
+        window = min(start for start, _ in periods)
+        base, existing = await get_instance(self.hass).async_add_executor_job(
+            _read_existing, self.hass, sid, window
+        )
+        rows = build_rows(periods, existing, base, digits)
+        _LOGGER.debug("Scrivo %d righe in %s da %s (somma di partenza %s)", len(rows), sid, window, base)
+        async_add_external_statistics(
+            self.hass, meta, [StatisticData(start=r.start, state=r.state, sum=r.sum) for r in rows]
+        )
+
+
+def _read_existing(hass: HomeAssistant, sid: str, window: datetime) -> tuple[float, list[datetime]]:
+    """Somma dell'ultima riga prima di `window` e inizi delle righe da `window` in poi."""
+
+    def start_of(row: dict) -> datetime:
+        start = row["start"]
+        return start if isinstance(start, datetime) else dt_util.utc_from_timestamp(start)
+
+    before = statistics_during_period(
+        hass, window - LOOKBACK, window, {sid}, "hour", None, {"sum"}
+    ).get(sid, [])
+    after = statistics_during_period(hass, window, None, {sid}, "hour", None, {"sum"}).get(sid, [])
+    base = float(before[-1].get("sum") or 0.0) if before else 0.0
+    return base, [start_of(r) for r in after]
 
 
 def _price_for(item: Consumption, periods: list[BilledPeriod], cost: BilledPeriod | None) -> float | None:

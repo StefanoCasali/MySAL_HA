@@ -17,6 +17,10 @@ REGULAR_MONTHS = 24
 # Mesi di bollette su cui si calcola il costo medio al m³.
 COST_MONTHS = 12
 
+# Opzione: importare anche i consumi stimati, poi corretti quando arriva la lettura.
+CONF_INCLUDE_ESTIMATED = "include_estimated"
+DEFAULT_INCLUDE_ESTIMATED = False
+
 
 def statistic_id(contract: str) -> str:
     """Id della statistica esterna con i consumi reali del contratto (m³)."""

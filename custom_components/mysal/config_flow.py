@@ -8,20 +8,39 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import History, MySalAuthError, MySalClient, MySalError
-from .const import DOMAIN
+from .const import CONF_INCLUDE_ESTIMATED, DEFAULT_INCLUDE_ESTIMATED, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 SCHEMA = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
 
 
+class MySalOptionsFlow(OptionsFlow):
+    """Opzioni modificabili dopo la configurazione."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        current = self.config_entry.options.get(CONF_INCLUDE_ESTIMATED, DEFAULT_INCLUDE_ESTIMATED)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({vol.Required(CONF_INCLUDE_ESTIMATED, default=current): bool}),
+        )
+
+
 class MySalConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> MySalOptionsFlow:
+        return MySalOptionsFlow()
 
     async def _validate(self, username: str, password: str) -> tuple[History | None, dict[str, str]]:
         session = async_create_clientsession(self.hass)

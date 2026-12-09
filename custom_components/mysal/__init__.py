@@ -23,7 +23,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MySalConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Cambiare le opzioni ricarica l'integrazione, che riscrive subito le statistiche.
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: MySalConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MySalConfigEntry) -> bool:

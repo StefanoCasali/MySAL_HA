@@ -66,5 +66,16 @@
         "name": "Saldo contabile"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni MySAL",
+        "description": "I consumi stimati da SAL entrano nelle statistiche della dashboard Energia e vengono sostituiti da quelli reali quando arriva una lettura del contatore. Se è spento entrano solo i consumi reali.",
+        "data": {
+          "include_estimated": "Includi i consumi stimati"
+        }
+      }
+    }
   }
 }
