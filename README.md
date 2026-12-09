@@ -119,6 +119,14 @@ password del portale:
 
 oppure *Impostazioni → Dispositivi e servizi → Aggiungi integrazione → MySAL*.
 
+### Icona
+
+L'icona e il logo dell'integrazione stanno in `custom_components/mysal/brand/`
+e Home Assistant li mostra dalla versione 2026.3; con versioni precedenti
+l'integrazione funziona lo stesso, senza icona. Il logo è quello di SAL -
+Società Acqua Lodigiana, preso dal portale utenti, ed è un suo marchio:
+questa integrazione non è ufficiale né approvata da SAL.
+
 ## Sviluppo
 
 ```
