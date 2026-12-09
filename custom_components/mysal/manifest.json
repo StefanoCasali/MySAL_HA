@@ -1,6 +1,7 @@
 {
   "domain": "mysal",
   "name": "MySAL - Società Acqua Lodigiana",
+  "categories": ["water.meters_leak_detection", "local_services"],
   "codeowners": ["@StefanoCasali"],
   "config_flow": true,
   "dependencies": ["recorder"],
