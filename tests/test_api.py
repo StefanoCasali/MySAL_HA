@@ -234,3 +234,54 @@ def test_pagina_sconosciuta():
 
     with pytest.raises(api.MySalError):
         api.parse_history("<html><body>Manutenzione</body></html>")
+
+
+def _client_failing_with(error):
+    import asyncio
+
+    client = api.MySalClient(session=None, username="u", password="p")
+    client._home = HOME_PAGE
+
+    async def fail(*_args, **_kwargs):
+        raise error
+
+    client._request = fail
+    return client, asyncio.run
+
+
+def _http_error(token="SEGRETO"):
+    from yarl import URL
+
+    import aiohttp
+
+    url = URL(f"https://utenti.sal.lo.it/RetiVendita/Pages/Bollette.aspx?v={token}")
+    info = aiohttp.RequestInfo(url, "GET", {}, url)
+    return aiohttp.ClientResponseError(info, (), status=500, message="Internal Server Error")
+
+
+def test_errore_http_sulle_bollette_non_scrive_il_token(caplog):
+    error = _http_error()
+    assert "SEGRETO" in str(error)  # il testo di aiohttp contiene l'URL
+    client, run = _client_failing_with(error)
+    with caplog.at_level("WARNING"):
+        assert run(client._fetch_billing()) == ([], None)
+    assert "SEGRETO" not in caplog.text
+    assert "ClientResponseError (HTTP 500)" in caplog.text
+
+
+def test_timeout_sulle_bollette_lascia_valido_lo_storico():
+    client, run = _client_failing_with(TimeoutError())
+    assert run(client._fetch_billing()) == ([], None)
+
+
+def test_errori_di_rete_nel_login_senza_url_ne_catena():
+    import pytest
+
+    for error in (_http_error(), TimeoutError()):
+        client, run = _client_failing_with(error)
+        client._session = type("S", (), {"cookie_jar": type("J", (), {"clear": lambda self: None})()})()
+        with pytest.raises(api.MySalError) as info:
+            run(client.login())
+        assert "SEGRETO" not in str(info.value)
+        assert info.value.__cause__ is None and info.value.__suppress_context__
+        assert type(error).__name__ in str(info.value)

@@ -58,7 +58,8 @@ class MySalConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.exception("Errore nel dialogo col portale MySAL")
             return None, {"base": "cannot_connect"}
         finally:
-            await session.close()
+            # Le sessioni create da Home Assistant non si chiudono: si staccano.
+            session.detach()
         return history, {}
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

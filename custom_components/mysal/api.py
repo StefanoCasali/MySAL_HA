@@ -33,6 +33,20 @@ _RANGE_FIELD = "ctl00$MainContent$HistoricalConsumptionList1$rdRange"
 _RANGE_INDEX = {6: 0, 12: 1, 24: 2, 36: 3}
 
 _TIMEOUT = aiohttp.ClientTimeout(total=60)
+
+# Errori di rete: aiohttp solleva TimeoutError (non un ClientError) quando scade _TIMEOUT.
+_NETWORK_ERRORS = (aiohttp.ClientError, TimeoutError)
+
+
+def _describe(err: BaseException) -> str:
+    """Tipo e stato HTTP di un errore di rete, senza l'URL.
+
+    Il testo di ClientResponseError contiene l'URL completo, e quelli delle
+    pagine bollette portano nel parametro `v` un token di sessione: non deve
+    finire nei log, che spesso vengono incollati nelle segnalazioni.
+    """
+    status = getattr(err, "status", None)
+    return f"{type(err).__name__} (HTTP {status})" if status else type(err).__name__
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; HomeAssistant-MySAL)",
     "Accept-Language": "it-IT,it;q=0.9",
@@ -531,8 +545,8 @@ class MySalClient:
             fields["ctl00$MainContent$txtPassword"] = self._password
             fields["ctl00$MainContent$btnLogin"] = submits.get("ctl00$MainContent$btnLogin", "Entra")
             url, page = await self._post(LOGIN_URL, fields)
-        except aiohttp.ClientError as err:
-            raise MySalError(f"Portale non raggiungibile: {err}") from err
+        except _NETWORK_ERRORS as err:
+            raise MySalError(f"Portale non raggiungibile: {_describe(err)}") from None
         if _is_login_page(url, page):
             raise MySalAuthError(_login_error(page) or "Credenziali non valide")
         self._home = page  # il Cruscotto, dove sta il link all'archivio bollette
@@ -585,8 +599,11 @@ class MySalClient:
             )
         except MySalAuthError:
             raise
-        except (aiohttp.ClientError, MySalError) as err:
+        except MySalError as err:
             _LOGGER.warning("Bollette non leggibili: %s", err)
+            return [], None
+        except _NETWORK_ERRORS as err:
+            _LOGGER.warning("Bollette non leggibili: %s", _describe(err))
             return [], None
 
     async def fetch_history(self, months: int = 12, bills: bool = True) -> History:
@@ -609,8 +626,8 @@ class MySalClient:
                 url, page = await self._post(STORICO_URL, fields)
                 if _is_login_page(url, page):
                     raise MySalAuthError("Sessione scaduta durante il cambio periodo")
-        except aiohttp.ClientError as err:
-            raise MySalError(f"Portale non raggiungibile: {err}") from err
+        except _NETWORK_ERRORS as err:
+            raise MySalError(f"Portale non raggiungibile: {_describe(err)}") from None
         history = parse_history(page)
         if bills:
             bill_list, payments = await self._fetch_billing()
