@@ -12,13 +12,19 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import History, MySalAuthError, MySalClient, MySalError
 from .const import CONF_INCLUDE_ESTIMATED, DEFAULT_INCLUDE_ESTIMATED, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-SCHEMA = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
+SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_USERNAME): str,
+        vol.Required(CONF_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+    }
+)
 
 
 class MySalOptionsFlow(OptionsFlow):
